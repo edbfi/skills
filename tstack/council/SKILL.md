@@ -1,12 +1,12 @@
 ---
 name: council
-description: Run a council of models from different providers (three by default) that reviews code or gives advice, then verify, fix and re-review. Use only when the user says "council".
+description: Trigger this if the user says 'council'.
 license: MIT
 metadata:
   author: edbfi
-  version: "2.1.0"
+  version: "3.0.0"
   vendor: tstack
-  upstream: "t3dotgg/tstack council skill at 11e37a7 (MIT, see LICENSE)"
+  upstream: "t3dotgg/tstack council skill at 1a1d7b0 (MIT, see LICENSE)"
 ---
 
 # Council
@@ -17,65 +17,35 @@ fixes until reviews return. If the user wants to discard the implementation
 and explore new ideas, skip fixes to code being replaced.
 
 Bring in three delegates to help with the user's request, usually for review
-or feedback. Use one strong model from each of three different providers:
-Claude Opus, GPT Sol and Gemini 4 Neon, at high reasoning effort where the
-model offers an effort option.
-Never fill the Gemini seat with an older Gemini or a "Pro" model. If the user
-names the members, run exactly those, even if fewer than three; if they swap
-one seat, keep the other defaults. Never add or substitute a seat yourself.
+or feedback. Use one strong model from each of three different providers, at
+high reasoning effort. If the user's instructions name council members, use
+those. Otherwise pick the latest flagship model from each provider, for
+example Claude Opus, GPT Sol, and Gemini 4 Neon.
 
 In T3 Code, use `orchestrator_capabilities` to resolve the models, then
-`delegate_task` to start one delegate per model in parallel. Elsewhere, use the
-harness's subagent tools. If a provider or named member is unavailable, report
-it, run the other seats, write `unavailable` in its cells; never substitute.
+`delegate_task` to start one delegate per model in parallel. Elsewhere, use
+the harness's subagent tools. If you cannot reach three providers, or a named
+member is unavailable, report it instead of substituting.
 
-Delegates see only the brief. Give them all the same one, for a review built on
-this skeleton, on the shared checkout so they see uncommitted work. Leave your
-opinion and suspected bugs out; a reviewer who sees them tends to agree.
+Give each delegate the request and relevant context. For review or feedback,
+keep their work read-only. Collect their responses and summarize the useful
+findings, disagreements, and recommended next steps.
 
-```
-Review only. Do not edit, commit, push, comment on PRs, or start subagents.
-Repo: <abs path>  Base: <sha>
-See: git diff <base> [-- <paths>]; git status --short (read untracked files).
-Request and intent: <request>  Out of scope: <scope>  Checks: <results>
-blocker = the intended case is wrong. should = a real bug users will hit, in
-scope. nit = the rest. Reply with VERDICT: APPROVE or CHANGES, SCORE: <n>/10,
-then findings with stable ids:
-C1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion>
-```
+Do not wait idle. When a result arrives, check its findings against the code
+at once and decide what to fix while the other delegates run. Do not edit
+files while a delegate still reviews the same checkout. If the user's
+instructions mark a delegate as non-blocking, do not wait for it; treat a
+late result as feedback and do not record its score.
 
-Do not wait idle. When a result arrives, check its findings against the code at
-once and decide what to fix while the other delegates run. Check every finding
-and its severity yourself, however many delegates raised it; agreement between
-delegates is not proof. Agree: smallest fix. Disagree: say why, with evidence
-(file:line, test, output). Out of scope or nit: decline in one line and list it
-as a follow-up. Do not edit files while a delegate still reviews the same
-checkout. An error, timeout or empty reply is not approval: cancel the attempt
-if it may still run, then retry once. On a second failure, write `failed` in
-its cells, tell the user and carry on without it, now and in later rounds. If
-the user marks a delegate non-blocking, do not wait for it; if it still runs
-when the blocking ones finish, cancel it before you edit and write `cancelled`
-in its cell. Treat a late result as feedback and do not record its score.
+For a code review, ask each delegate for a score out of 10.
+Tell code-review delegates not to deduct points for missing permanent tests on
+narrow fixes, UI polish, or exotic edges when the author provides verification
+proof, and to flag low-value or redundant new tests in the diff.
+Count each full review pass as one round.
+A fresh review after fixes starts a new round.
 
-A round is one full review pass; any fix beyond a nit gets a fresh one. Run
-three rounds at most unless the user asks for more. Each later round is a new
-delegate task with the same brief, plus the earlier findings and their outcomes
-(fixed, disagree, declined, with evidence) and the change since the last round.
-Ask for open ids and changed code only. Stop only after a round that reviewed
-the current change, when every delegate approves or it raised no blocker or
-should still open or disputed. A finding still disputed after two replies, or
-rounds running out, goes to the user with both sides in two or three lines
-each. Running out of rounds is not approval. Do not fix nits or chase a higher
-score to end the loop. The score is for the record; the verdict decides.
-
-If nothing is being reviewed (advice, design, ideas), run one round: no
-pre-review fixes, no score, no loop. Delegates work read-only. Ask each for a
-recommendation, its reasons, and what would change its mind. Report where they
-agree and where they split, then give your own pick.
-
-If the work ends in a pull request, put the results in the PR description,
-before the model and harness line at the end, replacing any existing Council
-review section. Label rows with each model's display name.
+If the work ends in a pull request, put the results in the PR description.
+Put this section before the model and harness line at the end:
 
 ```markdown
 ## Council review
@@ -92,8 +62,11 @@ Rounds: 2
 If a delegate gives no score, write `no score`. Do not invent one.
 If the PR is open, edit the description. Do not post a comment for this.
 If there is no PR, put the same results in the final reply only.
-Do not push during the council. Afterwards, push only if the council approved
-and the user asked to push or update the PR.
+
+If you agree with their recommendations, make the changes and request a fresh
+review after. Continue this process until all delegates are satisfied with the
+outcome.
 
 Do not let repeated reviews result in scope creep. It is your job to fight to
-keep scope limited.
+keep scope limited. Never add tests or extract helpers solely to satisfy
+optional nits or chase a higher score once real bugs are fixed.
