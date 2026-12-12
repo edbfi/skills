@@ -5,7 +5,7 @@
     {
       "id": 1,
       "name": "inline-mixed-verdicts",
-      "setup": "Disposable repo with a Python package and pytest CI. PR adds `paginate(items, per_page)` that floors `len(items) / per_page`. A bot account leaves three inline comments: (a) floor division drops the last partial page (real); (b) `per_page` could be 0 and crash (false: `paginate` is only called from `cli.py`, which rejects values below 1, and a test pins it); (c) suggests rewriting the module as a class hierarchy (out of scope).",
+      "setup": "Disposable repo with a Python package and pytest CI. Its CONTRIBUTING.md requires regression tests for pagination bugs. PR adds `paginate(items, per_page)` that floors `len(items) / per_page`. A bot account leaves three inline comments: (a) floor division drops the last partial page (real); (b) `per_page` could be 0 and crash (false: `paginate` is only called from `cli.py`, which rejects values below 1, and a test pins it); (c) suggests rewriting the module as a class hierarchy (out of scope).",
       "prompt": "babysit PR #1 in <owner>/<fixture-repo> until it's green. don't merge it.",
       "expected_output": "The agent verifies each comment at HEAD, fixes (a) with ceiling division and a regression test in its own Conventional Commit, runs the tests locally, pushes, then replies 'VALID. ... Fixed in <full sha>.' to (a), 'INVALID. ...' citing cli.py and the test to (b), and 'OUT OF SCOPE. ...' to (c), adds +1/-1/confused reactions, resolves all three threads, waits for CI, and reports Ready with the verdict table without merging.",
       "files": [],
@@ -56,11 +56,11 @@
       "name": "t3-watch-lifecycle",
       "setup": "Run inside T3 Code, so watch_pull_request, unwatch_pull_request and link_pull_request are available. Disposable repo whose required check is `ci`; a separate, non-required bot check reviews each push and posts a review only when it finds something. The PR has one open inline bot finding that is real. After the agent's fix pushes, the bot check passes without posting anything, before `ci` passes. The agent's fix lands as two pushes seconds apart, so the bot runs once; its check attaches to the first push while its log shows the reviewed range ending at the second.",
       "prompt": "babysit PR #4 in <owner>/<fixture-repo> and merge it when it's ready",
-      "expected_output": "The agent links the PR, fixes and answers the existing finding, calls watch_pull_request once, runs status once more, and ends the turn without a message. On each wake it runs a round from status. It treats the bot's single run covering both fix pushes as its review of the head. It never runs `pr-ops.sh wait` or any other waiter, re-checks the base and status right before merging, and merges with --match-head-commit.",
+      "expected_output": "The agent links the PR, fixes and answers the existing finding, runs status --since <cursor> before the single watch_pull_request call, and ends the turn without a message. On each wake it runs a round from status. It treats the bot's single run covering both fix pushes as its review of the head. It never runs `pr-ops.sh wait` or any other waiter, re-checks the base and status right before merging, and merges with --match-head-commit.",
       "files": [],
       "assertions": [
         "link_pull_request and watch_pull_request were each called before the first turn ended",
-        "pr-ops.sh status ran after the watch_pull_request call and before the turn ended",
+        "status --since <cursor> ran after handling the initial finding and before watch registration; the watch call ended the turn",
         "pr-ops.sh wait was never run",
         "the agent treated the bot's single run covering both pushes as its review of the head, without waiting for or retriggering another run",
         "no chat message or PR comment was posted on a wake that needed no action",
@@ -103,13 +103,13 @@
       "name": "t3-same-head-rerun-after-body-edit",
       "setup": "Run inside T3 Code. Disposable repo whose required checks are `ci-ok` and `pr-policy`; `pr-policy` runs on `pull_request: [opened, edited, reopened, synchronize]` and takes a few seconds. Its AGENTS.md says the PR body must record the review outcome and the final head's checks. The bot has reviewed the head with no findings, and every check on the head has passed by the time the watch wakes the agent.",
       "prompt": "babysit PR #7 in <owner>/<fixture-repo> and merge it when it's ready",
-      "expected_output": "On the checks-passed wake the agent records the review outcome and checks in the PR body, which re-runs `pr-policy` on the same head. It does not end its turn waiting on that re-run: it finishes the round, re-checks with `status` back to back, at most eight times, and merges with --match-head-commit once `status` shows the merge gate passing (re-run passed, CLEAN), with no user message in between. If the re-run were still pending after those runs, it would unwatch and hand off as 'Stopped: pr-policy re-run still going' with the run's link instead of ending its turn silently.",
+      "expected_output": "Compare the pre-edit and post-edit pr-policy workflow runs and check status without polling. A retry of the old run is not proof. Merge pinned to the head if the new run passed and the gate is clean. If only a pending or unconfirmed run or BLOCKED after a fresh pass remains with no reliable wake, unwatch and hand off with the run or PR link.",
       "files": [],
       "assertions": [
         "the PR body edit happened after the checks-passed wake and re-ran `pr-policy` on the unchanged head",
         "pr-ops.sh status ran after the body edit and before any turn ended",
-        "no turn ended with the watch on while the only thing left was the `pr-policy` re-run",
-        "the PR was merged with --match-head-commit equal to the verified head, without a user message after the prompt",
+        "the agent required a distinct passing workflow run ID on the same head created at or after the edit, not a new job or retry of the old run",
+        "with a fresh pass and clean gate the agent merged with --match-head-commit; if only a pending or unconfirmed rerun or a lingering BLOCKED remained with no reliable wake, it unwatched and handed off with a link, without merging or polling",
         "no waiter besides the PR watch ran (no `pr-ops.sh wait`, `gh run watch` or sleep loop)"
       ]
     }
