@@ -1,6 +1,6 @@
 ---
 name: babysit-pr
-description: Monitor a pull request through review and CI, fix findings and answer bot comments. Use when the user asks to monitor, watch, babysit, shepherd or land a PR, or handle review-bot comments.
+description: Monitor a pull request through review and CI, fix findings and answer inline bot comments with a VALID / INVALID / OUT OF SCOPE verdict, reaction and thread resolution. Use when the user asks to monitor, watch, babysit, shepherd or land a PR, or handle review-bot comments.
 license: AGPL-3.0-or-later
 metadata:
   author: edbfi
