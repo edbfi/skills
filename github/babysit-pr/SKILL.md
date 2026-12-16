@@ -4,7 +4,7 @@ description: Monitor a pull request through review and CI, fix findings and answ
 license: AGPL-3.0-or-later
 metadata:
   author: edbfi
-  version: "2.2.0"
+  version: "2.2.1"
   vendor: github
   upstream: "t3dotgg/tstack babysit-pr at b4260d8 (MIT, see LICENSE.upstream)"
 ---
@@ -47,10 +47,8 @@ a stopped watch if monitoring is still needed.
 - Count only checks on the latest head. Recheck unanswered comments against
   that head even if they predate the push. Verify every bot finding against
   the code before changing anything, and separate real breaks from CI flakes.
-- Read `.macroscope/check-run-agents/*.md` if present before replying to
-  Macroscope findings.
-- CodeRabbit is advisory: fix real bugs it catches, but never wait for it or
-  hold a merge on it.
+- Verify that Pullfrog reviewed the latest head when active. A passing
+  run covering that head can be silent. Follow the merge gate below.
 - Push fixes before replying. For each inline bot finding, reply in thread
   with a verdict and evidence, react to the bot comment, then resolve.
   Dismiss false positives or low-value asks with a written reason. Answer

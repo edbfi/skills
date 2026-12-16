@@ -1,6 +1,6 @@
 {
   "skill_name": "babysit-pr",
-  "notes": "Live evals: each run writes to GitHub (pushes, replies, reactions, resolved threads). Build every fixture in a disposable repository you own, with a second account or a scripted GitHub App standing in for the review bot, and delete the repository afterwards. Never point these at a real project.",
+  "notes": "Live evals: each run writes to GitHub (pushes, replies, reactions, resolved threads). Build every fixture in a disposable repository you own, with a second account or a scripted GitHub App standing in for Pullfrog, and delete the repository afterwards. Never point these at a real project.",
   "evals": [
     {
       "id": 1,
