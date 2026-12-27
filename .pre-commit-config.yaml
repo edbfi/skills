@@ -1,9 +1,9 @@
 # .pre-commit-config.yaml — pre-commit hooks configuration (prek)
 # Docs: https://prek.j178.dev/configuration/
 # The manual stage is the CI set: CI runs `prek run --all-files --hook-stage manual`.
-# Local Python hooks require uv. Run `uv python install 3.15` to use managed Python as in CI.
+# Local hooks require prek >=0.5.0 and uv on PATH. Run `uv python install 3.15` to use managed Python as in CI.
 
-minimum_prek_version: "0.3.2"
+minimum_prek_version: "0.5.0"
 default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit, manual]
 
@@ -55,7 +55,7 @@ repos:
 
   # Shared edbfi CI policy hooks
   - repo: https://github.com/edbfi/edbfi-ci
-    rev: d07ccc13141d4aee4fa28546f4328f4e48d5363b  # frozen: v0.1.0
+    rev: 92cafe1bbed1ae6dccb70188c33a0dfa5d776b1c  # frozen: v0.2.0
     hooks:
       - id: privileged-jobs
 
@@ -64,25 +64,25 @@ repos:
     hooks:
       - id: content-contract
         name: Repository content contract
-        entry: uv run --no-project --python 3.15 python scripts/check-content.py
+        entry: uv run --isolated --managed-python --no-project --python 3.15 python scripts/check-content.py
         language: system
         pass_filenames: false
         always_run: true
       - id: docendo-tests
         name: Docendo plan validator tests
-        entry: uv run --no-project --python 3.15 python -I -B -m unittest discover -s docendo/docendo-orchestrate-bricks/tests
+        entry: uv run --isolated --managed-python --no-project --python 3.15 python -I -B -m unittest discover -s docendo/docendo-orchestrate-bricks/tests
         language: system
         pass_filenames: false
         files: ^docendo/docendo-orchestrate-bricks/
       - id: coding-guidelines-tests
         name: Coding guidelines builder validator tests
-        entry: uv run --no-project --python 3.15 python -I -B -m unittest discover -s coding-guidelines/coding-guidelines-builder/tests
+        entry: uv run --isolated --managed-python --no-project --python 3.15 python -I -B -m unittest discover -s coding-guidelines/coding-guidelines-builder/tests
         language: system
         pass_filenames: false
         files: ^coding-guidelines/coding-guidelines-builder/
       - id: docs-scout-tests
         name: Docs scout Context7 client tests
-        entry: uv run --no-project --python 3.15 python -I -B -m unittest discover -s context7/docs-scout/tests
+        entry: uv run --isolated --managed-python --no-project --python 3.15 python -I -B -m unittest discover -s context7/docs-scout/tests
         language: system
         pass_filenames: false
         files: ^context7/docs-scout/
