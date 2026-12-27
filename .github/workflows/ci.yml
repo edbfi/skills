@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copy as .github/workflows/ci.yml; adapt commands, directories and runners to the repo.
 # Give each repo its own weekly minute. Keep ci-ok unconditional and unfiltered.
+# For multiple PR jobs or a matrix, gate them all with ci-ok as in
+# edbfi/edbfi-ci shared_ci/templates/workflows/ci-shell.yml.
 # Bun only: a bare bin runs its `#!/usr/bin/env node` with the runner's Node, so scripts run with
 # `bun run --bun`, bins with `bunx --bun`, and lifecycle scripts call `bun --bun <bin>` (bun ci
 # ignores --bun there, oven-sh/bun#44584).
