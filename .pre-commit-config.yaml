@@ -1,6 +1,7 @@
 # .pre-commit-config.yaml — pre-commit hooks configuration (prek)
 # Docs: https://prek.j178.dev/configuration/
 # The manual stage is the CI set: CI runs `prek run --all-files --hook-stage manual`.
+# Local Python hooks require uv. Run `uv python install 3.15` to use managed Python as in CI.
 
 minimum_prek_version: "0.3.2"
 default_install_hook_types: [pre-commit, commit-msg]
@@ -63,25 +64,25 @@ repos:
     hooks:
       - id: content-contract
         name: Repository content contract
-        entry: python3 scripts/check-content.py
+        entry: uv run --no-project --python 3.15 python scripts/check-content.py
         language: system
         pass_filenames: false
         always_run: true
       - id: docendo-tests
         name: Docendo plan validator tests
-        entry: python3 -I -B -m unittest discover -s docendo/docendo-orchestrate-bricks/tests
+        entry: uv run --no-project --python 3.15 python -I -B -m unittest discover -s docendo/docendo-orchestrate-bricks/tests
         language: system
         pass_filenames: false
         files: ^docendo/docendo-orchestrate-bricks/
       - id: coding-guidelines-tests
         name: Coding guidelines builder validator tests
-        entry: python3 -I -B -m unittest discover -s coding-guidelines/coding-guidelines-builder/tests
+        entry: uv run --no-project --python 3.15 python -I -B -m unittest discover -s coding-guidelines/coding-guidelines-builder/tests
         language: system
         pass_filenames: false
         files: ^coding-guidelines/coding-guidelines-builder/
       - id: docs-scout-tests
         name: Docs scout Context7 client tests
-        entry: python3 -I -B -m unittest discover -s context7/docs-scout/tests
+        entry: uv run --no-project --python 3.15 python -I -B -m unittest discover -s context7/docs-scout/tests
         language: system
         pass_filenames: false
         files: ^context7/docs-scout/
