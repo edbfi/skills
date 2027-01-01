@@ -20,7 +20,8 @@ usage() {
 usage: pr-ops.sh <command> [--repo owner/name] [--pr N] [options]
 
   status    [--since CURSOR]               JSON snapshot: PR state, head checks,
-                                           reviewers, unanswered threads, feedback
+                                           reviewers, Codex review state,
+                                           unanswered threads, feedback
   wait      [--since CURSOR] [--timeout S] [--interval S] [--settle S]
                                            block until new activity, finished
                                            checks, a new head, a branch that
@@ -36,7 +37,7 @@ usage: pr-ops.sh <command> [--repo owner/name] [--pr N] [options]
                                            top-level PR comment answering
                                            feedback IDs (pullrequestreview-N,
                                            issuecomment-N); body on stdin
-  retrigger --trigger TEXT                 post the exact trigger comment, or
+  retrigger --trigger TEXT [--force]       post the exact trigger comment, or
                                            reuse an active one
 
 --repo and --pr default to the current checkout's repository and branch PR.
@@ -295,6 +296,19 @@ cmd_status() {
       | [$threads[0][].data.repository.pullRequest.reviewThreads.nodes[]] as $t
       | [$issue[0][][]] as $ic
       | [$reviews[0][][] | select(.submitted_at != null)] as $rv
+      # Codex keeps its state in one summary comment that it edits in place. A
+      # clean automatic pass posts no check run and no review.
+      | (
+          [
+            $ic[]
+            | select(.user.login == "chatgpt-codex-connector[bot]")
+            | (.body // "")
+            | select(startswith("<!-- codex-pull-request-review-summary -->"))
+            # An unreadable state stays non-null, so it never reads as "no Codex".
+            | ([capture("codex-review-state:v1 (?<state>\\{.*?\\}) -->").state | fromjson? | objects] | first // {})
+          ]
+          | last
+        ) as $codex
       # Each feedback ID with the time of our latest comment that answered it.
       | (
           [
@@ -346,6 +360,7 @@ cmd_status() {
                 last_activity_at: (map(.at) | max)
               })
           ),
+          codex: $codex,
           pending_threads: [
             $t[] | select((.isResolved | not) and (last_is_me | not)) | thread_view
           ],
@@ -680,7 +695,7 @@ cmd_retrigger() {
   [ -n "${TRIGGER_COMMENT}" ] || die "retrigger needs --trigger"
   local ISSUE_COMMENTS_JSON REVIEWS_JSON REVIEW_COMMENTS_JSON LAST_TRIGGER_TIME
   local LAST_REVIEWER_ISSUE_COMMENT LAST_REVIEWER_REVIEW LAST_REVIEWER_INLINE_COMMENT
-  local LAST_REVIEWER_ACTIVITY TRIGGER_ACTIVE TRIGGER_TIME POST_JSON POSTED
+  local LAST_REVIEWER_ACTIVITY TRIGGER_ACTIVE TRIGGER_TIME POST_JSON POSTED CODEX_SUMMARY
 
   ISSUE_COMMENTS_JSON=$(fetch_pages \
     "repos/${REPO}/issues/${PR_ID}/comments?per_page=100")
@@ -700,6 +715,21 @@ cmd_retrigger() {
     [.[][] | select(.user.login != $user) | .created_at]
     | max // ""
   ' <<<"${ISSUE_COMMENTS_JSON}")
+
+  # Codex can finish or fail a run only by editing its summary comment:
+  # "running", the time of that edit, or "" without a summary.
+  CODEX_SUMMARY=""
+  case "${TRIGGER_COMMENT}" in
+    @codex*) CODEX_SUMMARY=$(jq -r '
+      [
+        .[][]
+        | select(.user.login == "chatgpt-codex-connector[bot]"
+          and ((.body // "") | startswith("<!-- codex-pull-request-review-summary -->")))
+        | if .body | test("\"status\": *\"running\"") then "running" else .updated_at end
+      ]
+      | last // ""
+    ' <<<"${ISSUE_COMMENTS_JSON}") ;;
+  esac
 
   LAST_REVIEWER_REVIEW=$(jq -r --arg user "${GH_USER}" '
     [
@@ -726,12 +756,13 @@ cmd_retrigger() {
 
   TRIGGER_ACTIVE=$(jq -nr \
     --arg trigger "${LAST_TRIGGER_TIME}" \
-    --arg activity "${LAST_REVIEWER_ACTIVITY}" '
+    --arg activity "${LAST_REVIEWER_ACTIVITY}" \
+    --arg codex "${CODEX_SUMMARY}" '
       ($trigger != "") and
-      ($activity == "" or $activity < $trigger)
+      ($codex == "running" or ([$activity, $codex] | max) < $trigger)
     ')
 
-  if [ "${TRIGGER_ACTIVE}" = true ]; then
+  if [ "${TRIGGER_ACTIVE}" = true ] && [ "${FORCE}" != 1 ]; then
     TRIGGER_TIME="${LAST_TRIGGER_TIME}"
     POSTED=false
     printf 'Trigger already active at %s -- reusing it.\n' "${TRIGGER_TIME}" >&2
