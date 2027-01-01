@@ -37,7 +37,7 @@ usage: pr-ops.sh <command> [--repo owner/name] [--pr N] [options]
                                            top-level PR comment answering
                                            feedback IDs (pullrequestreview-N,
                                            issuecomment-N); body on stdin
-  retrigger --trigger TEXT                 post the exact trigger comment, or
+  retrigger --trigger TEXT [--force]       post the exact trigger comment, or
                                            reuse an active one
 
 --repo and --pr default to the current checkout's repository and branch PR.
@@ -762,7 +762,7 @@ cmd_retrigger() {
       ($codex == "running" or ([$activity, $codex] | max) < $trigger)
     ')
 
-  if [ "${TRIGGER_ACTIVE}" = true ]; then
+  if [ "${TRIGGER_ACTIVE}" = true ] && [ "${FORCE}" != 1 ]; then
     TRIGGER_TIME="${LAST_TRIGGER_TIME}"
     POSTED=false
     printf 'Trigger already active at %s -- reusing it.\n' "${TRIGGER_TIME}" >&2

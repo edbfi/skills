@@ -17,7 +17,8 @@ writes. Start with `status` and keep the original cursor until the round is done
 
 ## Waiting
 
-Never write your own polling or `sleep` loop. Use one watcher per PR:
+Never write your own polling or `sleep` loop (the protocol's one-off Codex
+timers are fine). Use one watcher per PR:
 
 - **In T3 Code:** Link the PR with `link_pull_request`. Handle current checks
   and comments, then run `status --since <cursor>` and handle new activity.

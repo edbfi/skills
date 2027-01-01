@@ -149,6 +149,7 @@ that is the PR's goal.
   - `running`: wait, even if everything else is green. T3 wakes you when it finishes. Runs
     can get stuck: if it is still running, or a request is unanswered, after 30 minutes,
     give up as below. In T3 Code, one background `sleep 1800` can mark that limit.
+    Use `retrigger --force` if a run stuck on an older head blocks a new request.
   - `completed` with `commit_sha` equal to `head_sha`: it reviewed the head. Findings are
     in its threads; a clean automatic pass only edits its summary comment.
   - Still an older `commit_sha` once all checks finish, Pullfrog's included, and no fixes
@@ -201,8 +202,9 @@ Babysitting this PR ends when it merges or closes, is ready without a merge requ
 superseded, waits on the user, or stops converging (a check fails the same way after your fix, or
 bots keep repeating answered findings). That ends this PR, not necessarily your turn. If it
 reached what the user asked for and the request includes more work, note the outcome in one line
-with any follow-ups and missing bot reviews (`Merged #12 as 4c1e9b0; follow-ups: retry backoff (OUT OF SCOPE)`) and
-continue. Otherwise, or when you hand back at the end, report:
+with any follow-ups and missing bot reviews
+(`Merged #12 as 4c1e9b0; follow-ups: retry backoff (OUT OF SCOPE)`) and continue.
+Otherwise, or when you hand back at the end, report:
 
 ```markdown
 **Status:** Merged | Ready to merge | Done, blocked by <reason> | Superseded by #N | Stopped: <why>

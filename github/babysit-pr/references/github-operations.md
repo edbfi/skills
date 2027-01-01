@@ -24,7 +24,7 @@ only in these deliberate ways:
   time), and `comment` refuses (exit 3) to answer IDs whose latest revision is already answered.
 - For `@codex` triggers, `retrigger` also reads Codex's summary comment. It reuses the trigger while
   a review there is running, and otherwise counts the edit time, so a finished or failed run can be
-  requested again.
+  requested again. `--force` posts even when a trigger is active.
 
 ---
 
