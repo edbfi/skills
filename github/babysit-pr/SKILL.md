@@ -4,7 +4,7 @@ description: Monitor a pull request through review and CI, fix findings and answ
 license: AGPL-3.0-or-later
 metadata:
   author: edbfi
-  version: "2.2.1"
+  version: "2.3.0"
   vendor: github
   upstream: "t3dotgg/tstack babysit-pr at b4260d8 (MIT, see LICENSE.upstream)"
 ---
@@ -47,8 +47,9 @@ a stopped watch if monitoring is still needed.
 - Count only checks on the latest head. Recheck unanswered comments against
   that head even if they predate the push. Verify every bot finding against
   the code before changing anything, and separate real breaks from CI flakes.
-- Verify that Pullfrog reviewed the latest head when active. A passing
-  run covering that head can be silent. Follow the merge gate below.
+- Verify that Pullfrog and Codex each reviewed the latest head when active.
+  A clean pass can be silent, and Codex has no check. Follow the merge gate
+  below.
 - Push fixes before replying. For each inline bot finding, reply in thread
   with a verdict and evidence, react to the bot comment, then resolve.
   Dismiss false positives or low-value asks with a written reason. Answer

@@ -20,7 +20,8 @@ usage() {
 usage: pr-ops.sh <command> [--repo owner/name] [--pr N] [options]
 
   status    [--since CURSOR]               JSON snapshot: PR state, head checks,
-                                           reviewers, unanswered threads, feedback
+                                           reviewers, Codex review state,
+                                           unanswered threads, feedback
   wait      [--since CURSOR] [--timeout S] [--interval S] [--settle S]
                                            block until new activity, finished
                                            checks, a new head, a branch that
@@ -295,6 +296,19 @@ cmd_status() {
       | [$threads[0][].data.repository.pullRequest.reviewThreads.nodes[]] as $t
       | [$issue[0][][]] as $ic
       | [$reviews[0][][] | select(.submitted_at != null)] as $rv
+      # Codex keeps its state in one summary comment that it edits in place. A
+      # clean automatic pass posts no check run and no review.
+      | (
+          [
+            $ic[]
+            | select(.user.login == "chatgpt-codex-connector[bot]")
+            | (.body // "")
+            | select(startswith("<!-- codex-pull-request-review-summary -->"))
+            # An unreadable state stays non-null, so it never reads as "no Codex".
+            | ([capture("codex-review-state:v1 (?<state>\\{.*?\\}) -->").state | fromjson? | objects] | first // {})
+          ]
+          | last
+        ) as $codex
       # Each feedback ID with the time of our latest comment that answered it.
       | (
           [
@@ -346,6 +360,7 @@ cmd_status() {
                 last_activity_at: (map(.at) | max)
               })
           ),
+          codex: $codex,
           pending_threads: [
             $t[] | select((.isResolved | not) and (last_is_me | not)) | thread_view
           ],
@@ -696,8 +711,17 @@ cmd_retrigger() {
       | max_by(.created_at).created_at // ""
     ' <<<"${ISSUE_COMMENTS_JSON}")
 
-  LAST_REVIEWER_ISSUE_COMMENT=$(jq -r --arg user "${GH_USER}" '
-    [.[][] | select(.user.login != $user) | .created_at]
+  # Codex can finish or fail a run only by editing its summary comment.
+  LAST_REVIEWER_ISSUE_COMMENT=$(jq -r --arg user "${GH_USER}" --arg trigger "${TRIGGER_COMMENT}" '
+    [
+      .[][]
+      | select(.user.login != $user)
+      | .created_at,
+        (select(($trigger | startswith("@codex"))
+          and .user.login == "chatgpt-codex-connector[bot]"
+          and ((.body // "") | startswith("<!-- codex-pull-request-review-summary -->")
+            and (test("\"status\": *\"running\"") | not))) | .updated_at)
+    ]
     | max // ""
   ' <<<"${ISSUE_COMMENTS_JSON}")
 

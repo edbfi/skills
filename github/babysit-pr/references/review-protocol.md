@@ -144,13 +144,29 @@ that is the PR's goal.
   A passing check with no feedback after the push means it found nothing.
   One run can cover several quick pushes. If its log shows the reviewed range
   ending at `head_sha`, it reviewed the head.
-- Retrigger only as a last resort, long after Pullfrog's usual delay. Use only a
+- Codex has no check, so green checks say nothing about it. Read `codex` in `status`.
+  `code_review` and `security_review` are each active when their `status` is set:
+  - `running`: wait, even if everything else is green. T3 wakes you when it finishes.
+  - `completed` with `commit_sha` equal to `head_sha`: it reviewed the head. Findings are
+    in its threads; a clean automatic pass only edits its summary comment.
+  - Still an older `commit_sha` once all checks finish, Pullfrog's included, and no fixes
+    are left to push: pushes don't trigger it here. Request a review with
+    `retrigger --trigger '@codex review'`, or `'@codex security review'` if only `security_review` is behind.
+  - `failed`, or a comment saying something went wrong: request one retry the same way.
+  - If the retry fails too, or Codex says it hit its usage limits, stop waiting for it on
+    this head and say in the report that it did not review it.
+  - `codex: null` once the checks finish: not active. Without a `status` in either review,
+    read the summary comment itself.
+  - Codex starts within seconds. If the push, opening or marking ready was less than a
+    minute ago, run one `sleep 60` and refresh `status` before deciding, in T3 Code too.
+- Retrigger Pullfrog only as a last resort, long after its usual delay. Use only a
   trigger the repository documents or this PR's history shows working:
   `pr-ops.sh retrigger --trigger '<exact text>'`. Never post a trigger from memory.
 
 The **merge gate** passes when, on `head_sha`: nothing is failing or pending;
 if active, Pullfrog has `reviewed_head: true` or a passed check
-covering the head with nothing posted since; `pending_threads`, `unfinished_threads` and
+covering the head with nothing posted since; each active Codex review is `completed` on the
+head, or Codex was given up on as above; `pending_threads`, `unfinished_threads` and
 `followups` need nothing more;
 every feedback item is answered or needs no answer; the PR is not a draft; and `mergeStateStatus` is
 `CLEAN` (or `HAS_HOOKS`).

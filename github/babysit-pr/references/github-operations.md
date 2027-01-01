@@ -22,6 +22,8 @@ only in these deliberate ways:
   hidden `<!-- babysit-pr:ack ID ... -->` marker. `status` uses the markers to hide answered
   feedback until its author edits it (top-level comments only; review bodies keep their submit
   time), and `comment` refuses (exit 3) to answer IDs whose latest revision is already answered.
+- For `@codex` triggers, `retrigger` also counts the edit time of Codex's summary comment once no
+  review in it is running, so a finished or failed run can be requested again.
 
 ---
 
