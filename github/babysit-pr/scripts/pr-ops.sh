@@ -695,7 +695,7 @@ cmd_retrigger() {
   [ -n "${TRIGGER_COMMENT}" ] || die "retrigger needs --trigger"
   local ISSUE_COMMENTS_JSON REVIEWS_JSON REVIEW_COMMENTS_JSON LAST_TRIGGER_TIME
   local LAST_REVIEWER_ISSUE_COMMENT LAST_REVIEWER_REVIEW LAST_REVIEWER_INLINE_COMMENT
-  local LAST_REVIEWER_ACTIVITY TRIGGER_ACTIVE TRIGGER_TIME POST_JSON POSTED
+  local LAST_REVIEWER_ACTIVITY TRIGGER_ACTIVE TRIGGER_TIME POST_JSON POSTED CODEX_SUMMARY
 
   ISSUE_COMMENTS_JSON=$(fetch_pages \
     "repos/${REPO}/issues/${PR_ID}/comments?per_page=100")
@@ -711,19 +711,25 @@ cmd_retrigger() {
       | max_by(.created_at).created_at // ""
     ' <<<"${ISSUE_COMMENTS_JSON}")
 
-  # Codex can finish or fail a run only by editing its summary comment.
-  LAST_REVIEWER_ISSUE_COMMENT=$(jq -r --arg user "${GH_USER}" --arg trigger "${TRIGGER_COMMENT}" '
-    [
-      .[][]
-      | select(.user.login != $user)
-      | .created_at,
-        (select(($trigger | startswith("@codex"))
-          and .user.login == "chatgpt-codex-connector[bot]"
-          and ((.body // "") | startswith("<!-- codex-pull-request-review-summary -->")
-            and (test("\"status\": *\"running\"") | not))) | .updated_at)
-    ]
+  LAST_REVIEWER_ISSUE_COMMENT=$(jq -r --arg user "${GH_USER}" '
+    [.[][] | select(.user.login != $user) | .created_at]
     | max // ""
   ' <<<"${ISSUE_COMMENTS_JSON}")
+
+  # Codex can finish or fail a run only by editing its summary comment:
+  # "running", the time of that edit, or "" without a summary.
+  CODEX_SUMMARY=""
+  case "${TRIGGER_COMMENT}" in
+    @codex*) CODEX_SUMMARY=$(jq -r '
+      [
+        .[][]
+        | select(.user.login == "chatgpt-codex-connector[bot]"
+          and ((.body // "") | startswith("<!-- codex-pull-request-review-summary -->")))
+        | if .body | test("\"status\": *\"running\"") then "running" else .updated_at end
+      ]
+      | last // ""
+    ' <<<"${ISSUE_COMMENTS_JSON}") ;;
+  esac
 
   LAST_REVIEWER_REVIEW=$(jq -r --arg user "${GH_USER}" '
     [
@@ -750,9 +756,10 @@ cmd_retrigger() {
 
   TRIGGER_ACTIVE=$(jq -nr \
     --arg trigger "${LAST_TRIGGER_TIME}" \
-    --arg activity "${LAST_REVIEWER_ACTIVITY}" '
+    --arg activity "${LAST_REVIEWER_ACTIVITY}" \
+    --arg codex "${CODEX_SUMMARY}" '
       ($trigger != "") and
-      ($activity == "" or $activity < $trigger)
+      ($codex == "running" or ([$activity, $codex] | max) < $trigger)
     ')
 
   if [ "${TRIGGER_ACTIVE}" = true ]; then

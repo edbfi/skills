@@ -146,17 +146,20 @@ that is the PR's goal.
   ending at `head_sha`, it reviewed the head.
 - Codex has no check, so green checks say nothing about it. Read `codex` in `status`.
   `code_review` and `security_review` are each active when their `status` is set:
-  - `running`: wait, even if everything else is green. T3 wakes you when it finishes.
+  - `running`: wait, even if everything else is green. T3 wakes you when it finishes. Runs
+    can get stuck: if it is still running, or a request is unanswered, after 30 minutes,
+    give up as below. In T3 Code, one background `sleep 1800` can mark that limit.
   - `completed` with `commit_sha` equal to `head_sha`: it reviewed the head. Findings are
     in its threads; a clean automatic pass only edits its summary comment.
   - Still an older `commit_sha` once all checks finish, Pullfrog's included, and no fixes
     are left to push: pushes don't trigger it here. Request a review with
-    `retrigger --trigger '@codex review'`, or `'@codex security review'` if only `security_review` is behind.
+    `retrigger --trigger '@codex review'`, or `'@codex security review'` if only
+    `security_review` is behind.
   - `failed`, or a comment saying something went wrong: request one retry the same way.
   - If the retry fails too, or Codex says it hit its usage limits, stop waiting for it on
     this head and say in the report that it did not review it.
   - `codex: null` once the checks finish: not active. Without a `status` in either review,
-    read the summary comment itself.
+    the gate passes only once the summary comment itself shows them finished on the head.
   - Codex starts within seconds. If the push, opening or marking ready was less than a
     minute ago, run one `sleep 60` and refresh `status` before deciding, in T3 Code too.
 - Retrigger Pullfrog only as a last resort, long after its usual delay. Use only a
@@ -198,7 +201,7 @@ Babysitting this PR ends when it merges or closes, is ready without a merge requ
 superseded, waits on the user, or stops converging (a check fails the same way after your fix, or
 bots keep repeating answered findings). That ends this PR, not necessarily your turn. If it
 reached what the user asked for and the request includes more work, note the outcome in one line
-with any follow-ups (`Merged #12 as 4c1e9b0; follow-ups: retry backoff (OUT OF SCOPE)`) and
+with any follow-ups and missing bot reviews (`Merged #12 as 4c1e9b0; follow-ups: retry backoff (OUT OF SCOPE)`) and
 continue. Otherwise, or when you hand back at the end, report:
 
 ```markdown
@@ -210,7 +213,7 @@ PR: <url> · head `<short sha>` · rounds: <n> · checks: <pass/fail/pending>
 |---|---|---|---|
 | <bot> `path:line` | short claim | VALID | `<short sha>` |
 
-Needs your call: <deferred items, open questions, proposed outward actions; or "nothing">
+Needs your call: <deferred items, bots that did not review the head, open questions, proposed outward actions; or "nothing">
 ```
 
 "Done, blocked" means the reviews and checks are finished but GitHub still won't merge: a
