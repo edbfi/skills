@@ -146,21 +146,21 @@ that is the PR's goal.
   ending at `head_sha`, it reviewed the head.
 - Codex has no check, so green checks say nothing about it. Read `codex` in `status`.
   `code_review` and `security_review` are each active when their `status` is set:
-  - `running`: wait, even if everything else is green. T3 wakes you when it finishes. Runs
-    can get stuck: if it is still running, or a request is unanswered, after 30 minutes,
-    give up as below. In T3 Code, one background `sleep 1800` can mark that limit.
-    Use `retrigger --force` if a run stuck on an older head blocks a new request.
-  - `completed` with `commit_sha` equal to `head_sha`: it reviewed the head. Findings are
-    in its threads; a clean automatic pass only edits its summary comment.
-  - Still an older `commit_sha` once all checks finish, Pullfrog's included, and no fixes
-    are left to push: pushes don't trigger it here. Request a review with
+  - `running`: wait, even if everything else is green. T3 wakes you when it finishes.
+  - `completed`: done, also when `commit_sha` is older than the head. Codex decides which
+    pushes need another review ("Smart detect"), so accept a skipped push and never request
+    a review for it. Findings are in its threads; a clean automatic pass only edits its
+    summary comment.
+  - `failed`, or a comment newer than its last completed run saying something went wrong:
+    once all checks finish and no fixes are left to push, request one retry with
     `retrigger --trigger '@codex review'`, or `'@codex security review'` if only
-    `security_review` is behind.
-  - `failed`, or a comment saying something went wrong: request one retry the same way.
-  - If the retry fails too, or Codex says it hit its usage limits, stop waiting for it on
-    this head and say in the report that it did not review it.
+    `security_review` failed. Add `--force` if the other review is stuck in `running`.
+    Wait for the result.
+  - Give up if the retry fails, a run or retry takes over 30 minutes, or Codex says it hit its
+    usage limits: stop waiting unless it starts another run, and say in the report that its
+    review did not finish. In T3 Code, one background `sleep 1800` can mark the limit.
   - `codex: null` once the checks finish: not active. Without a `status` in either review,
-    the gate passes only once the summary comment itself shows them finished on the head.
+    the gate passes only once the summary comment itself shows them finished.
   - Codex starts within seconds. If the push, opening or marking ready was less than a
     minute ago, run one `sleep 60` and refresh `status` before deciding, in T3 Code too.
 - Retrigger Pullfrog only as a last resort, long after its usual delay. Use only a
@@ -169,8 +169,8 @@ that is the PR's goal.
 
 The **merge gate** passes when, on `head_sha`: nothing is failing or pending;
 if active, Pullfrog has `reviewed_head: true` or a passed check
-covering the head with nothing posted since; each active Codex review is `completed` on the
-head, or Codex was given up on as above; `pending_threads`, `unfinished_threads` and
+covering the head with nothing posted since; each active Codex review is `completed` with no
+retry unanswered, or Codex was given up on as above; `pending_threads`, `unfinished_threads` and
 `followups` need nothing more;
 every feedback item is answered or needs no answer; the PR is not a draft; and `mergeStateStatus` is
 `CLEAN` (or `HAS_HOOKS`).
@@ -202,7 +202,7 @@ Babysitting this PR ends when it merges or closes, is ready without a merge requ
 superseded, waits on the user, or stops converging (a check fails the same way after your fix, or
 bots keep repeating answered findings). That ends this PR, not necessarily your turn. If it
 reached what the user asked for and the request includes more work, note the outcome in one line
-with any follow-ups and missing bot reviews
+with any follow-ups and unfinished bot reviews
 (`Merged #12 as 4c1e9b0; follow-ups: retry backoff (OUT OF SCOPE)`) and continue.
 Otherwise, or when you hand back at the end, report:
 
@@ -215,7 +215,7 @@ PR: <url> · head `<short sha>` · rounds: <n> · checks: <pass/fail/pending>
 |---|---|---|---|
 | <bot> `path:line` | short claim | VALID | `<short sha>` |
 
-Needs your call: <deferred items, bots that did not review the head, open questions, proposed outward actions; or "nothing">
+Needs your call: <deferred items, bot reviews that did not finish, open questions, proposed outward actions; or "nothing">
 ```
 
 "Done, blocked" means the reviews and checks are finished but GitHub still won't merge: a
