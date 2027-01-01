@@ -147,10 +147,10 @@ that is the PR's goal.
 - Codex has no check, so green checks say nothing about it. Read `codex` in `status`.
   `code_review` and `security_review` are each active when their `status` is set:
   - `running`: wait, even if everything else is green. T3 wakes you when it finishes.
-  - `completed`: done, also when `commit_sha` is older than the head. Codex decides which
-    pushes need another review ("Smart detect"), so accept a skipped push and never request
-    a review for it. Findings are in its threads; a clean automatic pass only edits its
-    summary comment.
+  - `completed`: done unless a newer comment reports a failure (next item), also when
+    `commit_sha` is older than the head. Codex decides which pushes need another review
+    ("Smart detect"), so accept a skipped push and never request a review for it. Findings
+    are in its threads; a clean automatic pass only edits its summary comment.
   - `failed`, or a comment newer than its last completed run saying something went wrong:
     once all checks finish and no fixes are left to push, request one retry with
     `retrigger --trigger '@codex review'`, or `'@codex security review'` if only
@@ -170,7 +170,7 @@ that is the PR's goal.
 The **merge gate** passes when, on `head_sha`: nothing is failing or pending;
 if active, Pullfrog has `reviewed_head: true` or a passed check
 covering the head with nothing posted since; each active Codex review is `completed` with no
-retry unanswered, or Codex was given up on as above; `pending_threads`, `unfinished_threads` and
+newer failure awaiting its retry or result, or Codex was given up on as above; `pending_threads`, `unfinished_threads` and
 `followups` need nothing more;
 every feedback item is answered or needs no answer; the PR is not a draft; and `mergeStateStatus` is
 `CLEAN` (or `HAS_HOOKS`).
